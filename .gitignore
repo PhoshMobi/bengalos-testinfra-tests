@@ -1,0 +1,6 @@
+__pycache__/
+/*.qcow2
+/vm-screenshot.png
+/vm-serial.log
+/report.xml
+/venv/

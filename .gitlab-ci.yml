@@ -1,0 +1,81 @@
+---
+# URL to qcow2 image
+spec:
+  inputs:
+    QCOW2_URL:
+      type: string
+      description: "URL to the xz compressed qcow2 image"
+      default: "https://bengalos.phosh.mobi/images/roaming/x86-64/qemu/latest.qcow2.xz"
+---
+
+stages:
+  - test
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    # Don't trigger a branch pipeline if there is an open MR
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH
+
+variables:
+  LINT_DEPS: make python3-venv
+  # systemd is needed for systemd-ssh-proxy
+  TEST_DEPS: openssh-client ovmf python3-venv qemu-system-x86 systemd wget xz-utils
+
+default:
+  timeout: 2 hours
+  # Allow jobs to be canceled on new commits
+  interruptible: true
+  # Retry on infra hickups automatically
+  retry:
+    max: 1
+    when:
+      - 'api_failure'
+      - 'runner_system_failure'
+      - 'scheduler_failure'
+      - 'stuck_or_timeout_failure'
+
+lint:
+  stage: test
+  image: debian:forky
+  before_script:
+    - apt update
+    - apt -y install ${LINT_DEPS}
+  script:
+    - python3 -m venv venv
+    - . venv/bin/activate
+    - pip install -r requirements.txt
+    - make lint
+
+test:immutable:nightly:amd64:
+  stage: test
+  tags:
+    - bengalos:amd64:openqa
+  rules:
+    # Only the canonical project has the runner
+    - if: '$CI_PROJECT_PATH == "BengalOS-team/bengalos-testinfra-tests"'
+  variables:
+    QCOW2_URL: "$[[ inputs.QCOW2_URL ]]"
+  before_script:
+    - apt update
+    - apt -y install ${TEST_DEPS}
+  script:
+    - python3 -m venv venv
+    - venv/bin/pip install -r requirements.txt
+    - |
+      IMAGE="$(basename "${QCOW2_URL}" .xz)"
+      echo "📥 Downloading ${QCOW2_URL}"
+      wget --no-verbose -O- "${QCOW2_URL}" | unxz > "${IMAGE}"
+      echo "🧪 Testing ${IMAGE}"
+      venv/bin/pytest --verbose --junitxml=report.xml --image="${IMAGE}"
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: report.xml
+    paths:
+      - vm-screenshot.png
+      - vm-serial.log
