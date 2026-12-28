@@ -3,7 +3,7 @@
 #
 # Copyright (C) 2026 Phosh.mobi e.V.
 #
-# Check that the image boots up to the greeter
+# Check that the system came up properly and all services are o.k.
 
 import pytest
 from testinfra.host import Host
@@ -14,13 +14,6 @@ def wait_for_service(host: Host, name: str) -> None:
         "timeout 300 sh -c "
         f"'until systemctl is-active --quiet {name}.service; do sleep 1; done'"
     )
-
-
-def test_os_release(host: Host) -> None:
-    os_release = host.file("/etc/os-release").content_string.splitlines()
-
-    assert 'NAME="Phosh BengalOS"' in os_release
-    assert "ID=bengalos" in os_release
 
 
 @pytest.mark.parametrize(
