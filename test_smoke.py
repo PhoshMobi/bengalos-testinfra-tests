@@ -5,7 +5,15 @@
 #
 # Check that the image boots up to the greeter
 
+import pytest
 from testinfra.host import Host
+
+
+def wait_for_service(host: Host, name: str) -> None:
+    host.run(
+        "timeout 300 sh -c "
+        f"'until systemctl is-active --quiet {name}.service; do sleep 1; done'"
+    )
 
 
 def test_os_release(host: Host) -> None:
@@ -15,10 +23,14 @@ def test_os_release(host: Host) -> None:
     assert "ID=bengalos" in os_release
 
 
-def test_greetd(host: Host) -> None:
-    host.run(
-        "timeout 300 sh -c "
-        "'until systemctl is-active --quiet greetd.service; do sleep 1; done'"
-    )
+@pytest.mark.parametrize(
+    "name", ["apparmor", "greetd", "ModemManager", "NetworkManager"]
+)
+def test_service(host: Host, name: str) -> None:
+    wait_for_service(host, name)
 
-    assert host.service("greetd").is_running
+    assert host.service(name).is_running
+
+
+def test_apparmor_enabled(host: Host) -> None:
+    assert host.run("aa-enabled").rc == 0
