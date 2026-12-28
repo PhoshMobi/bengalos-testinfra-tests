@@ -34,3 +34,10 @@ def test_boot_complete(host: Host) -> None:
     wait_for_unit(host, "boot-complete.target")
 
     assert host.service("boot-complete.target").is_running
+
+
+def test_no_failed_units(host: Host) -> None:
+    # Wait till fully up. Ignore result as we check for failed units below
+    host.run("timeout 300 systemctl is-system-running --wait")
+
+    assert host.check_output("systemctl --failed --plain --no-legend") == ""
