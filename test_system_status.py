@@ -9,10 +9,10 @@ import pytest
 from testinfra.host import Host
 
 
-def wait_for_service(host: Host, name: str) -> None:
+def wait_for_unit(host: Host, name: str) -> None:
     host.run(
         "timeout 300 sh -c "
-        f"'until systemctl is-active --quiet {name}.service; do sleep 1; done'"
+        f"'until systemctl is-active --quiet {name}; do sleep 1; done'"
     )
 
 
@@ -20,10 +20,17 @@ def wait_for_service(host: Host, name: str) -> None:
     "name", ["apparmor", "greetd", "ModemManager", "NetworkManager"]
 )
 def test_service(host: Host, name: str) -> None:
-    wait_for_service(host, name)
+    wait_for_unit(host, name)
 
     assert host.service(name).is_running
 
 
 def test_apparmor_enabled(host: Host) -> None:
     assert host.run("aa-enabled").rc == 0
+
+
+def test_boot_complete(host: Host) -> None:
+    # Boots are only marked as good once this is reached
+    wait_for_unit(host, "boot-complete.target")
+
+    assert host.service("boot-complete.target").is_running
