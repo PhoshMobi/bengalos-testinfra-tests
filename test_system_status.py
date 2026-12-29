@@ -17,7 +17,16 @@ def wait_for_unit(host: Host, name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["apparmor", "greetd", "ModemManager", "NetworkManager"]
+    "name",
+    [
+        "apparmor",
+        "greetd",
+        "home.mount",
+        "systemd-resolved",
+        "systemd-localed",
+        "ModemManager",
+        "NetworkManager",
+    ],
 )
 def test_service(host: Host, name: str) -> None:
     wait_for_unit(host, name)
