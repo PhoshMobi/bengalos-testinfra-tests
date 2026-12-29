@@ -71,6 +71,9 @@ def start_vm(
         "-device", f"vhost-vsock-pci,guest-cid={cid}",
         "-smbios", "type=11,value=io.systemd.credential.binary:"
                    f"ssh.ephemeral-authorized_keys-all={cred}",
+        # Allows us to analyze the bootsplash
+        "-smbios", "type=11,value=io.systemd.stub.kernel-cmdline-extra="
+                   "plymouth.debug=stream:/run/plymouth-debug.log",
     ])
     # fmt: on
 

@@ -6,6 +6,7 @@
 # Check the image itself: identity, partitions and how it was booted
 
 import json
+import re
 
 import pytest
 from testinfra.host import Host
@@ -85,3 +86,10 @@ def test_machine_id(host: Host) -> None:
 def test_plymouth_theme(host: Host) -> None:
     # The theme used on shutdown, on boot it's the one in the initrd
     assert host.check_output("plymouth-set-default-theme") == "bengalos"
+
+
+def test_plymouth_initrd_theme(host: Host) -> None:
+    log = host.file("/run/plymouth-debug.log").content_string
+    themes = re.findall(r"Loading boot splash theme '.*/(.+)\.plymouth'", log)
+
+    assert themes[-1:] == ["bengalos"]
