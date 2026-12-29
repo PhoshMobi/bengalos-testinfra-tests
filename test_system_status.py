@@ -50,3 +50,23 @@ def test_no_failed_units(host: Host) -> None:
     host.run("timeout 300 systemctl is-system-running --wait")
 
     assert host.check_output("systemctl --failed --plain --no-legend") == ""
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        # /usr is r/o so, nothing to do for these tools:
+        "apt*",
+        "dpkg*",
+        # We don't want to update over mobile data
+        "systemd-sysupdate-reboot.*",
+        "systemd-sysupdate-update.*",
+    ],
+)
+def test_unit_disabled(host: Host, pattern: str) -> None:
+    # Units can be active without being enabled
+    enabled = host.run("systemctl list-unit-files --state=enabled %s", pattern)
+    active = host.run("systemctl list-units --state=active --plain %s", pattern)
+
+    assert "0 unit files listed." in enabled.stdout
+    assert "0 loaded units listed." in active.stdout
