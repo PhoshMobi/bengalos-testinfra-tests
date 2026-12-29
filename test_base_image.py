@@ -80,3 +80,8 @@ def test_machine_id(host: Host) -> None:
     assert shipped in ("", "uninitialized")
 
     assert len(host.file("/etc/machine-id").content_string.strip()) == 32
+
+
+def test_plymouth_theme(host: Host) -> None:
+    # The theme used on shutdown, on boot it's the one in the initrd
+    assert host.check_output("plymouth-set-default-theme") == "bengalos"
