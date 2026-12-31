@@ -41,14 +41,57 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--image", type=pathlib.Path, required=True, help="The qcow2 image to test"
     )
+    parser.addoption(
+        "--sysext",
+        type=pathlib.Path,
+        action="append",
+        default=[],
+        help="Sysext to apply, can be used multiple times",
+    )
+
+
+def create_sysext_disk(sysexts: list[pathlib.Path], tmp_path: pathlib.Path) -> str:
+    content = tmp_path / "extensions"
+    disk = tmp_path / "extensions.img"
+
+    content.mkdir()
+    for sysext in sysexts:
+        shutil.copy(sysext, content)
+    # Leave room for the file system's metadata
+    size = sum(sysext.stat().st_size for sysext in sysexts) * 11 // 10
+    size += 16 * 1024 * 1024
+    subprocess.run(["truncate", "-s", str(size), disk], check=True)
+    subprocess.run(
+        ["/sbin/mkfs.ext4", "-q", "-L", "extensions", "-d", content, disk], check=True
+    )
+
+    return str(disk)
 
 
 def start_vm(
-    image: pathlib.Path, tmp_path: pathlib.Path, cid: int, pubkey: str
+    image: pathlib.Path,
+    sysexts: list[pathlib.Path],
+    tmp_path: pathlib.Path,
+    cid: int,
+    pubkey: str,
 ) -> subprocess.Popen:
     efivars = tmp_path / "efivars.fd"
     shutil.copyfile(OVMF / "OVMF_VARS_4M.fd", efivars)
     cred = base64.b64encode(pubkey.encode()).decode()
+    sysext_args = []
+
+    if sysexts:
+        disk = create_sysext_disk(sysexts, tmp_path)
+        # Apply them in the initrd as it's done for installed ones
+        options = "ro,x-initrd.mount,x-systemd.before=systemd-sysext-sysroot.service"
+        fstab = f"LABEL=extensions /var/lib/extensions ext4 {options} 0 0".encode()
+        # fmt: off
+        sysext_args = [
+            "-drive", f"if=virtio,format=raw,readonly=on,file={disk}",
+            "-smbios", "type=11,value=io.systemd.credential.binary:"
+                       f"fstab.extra={base64.b64encode(fstab).decode()}",
+        ]
+        # fmt: on
 
     # fmt: off
     return subprocess.Popen([
@@ -74,6 +117,7 @@ def start_vm(
         # Allows us to analyze the bootsplash
         "-smbios", "type=11,value=io.systemd.stub.kernel-cmdline-extra="
                    "plymouth.debug=stream:/run/plymouth-debug.log",
+        *sysext_args,
     ])
     # fmt: on
 
@@ -119,6 +163,7 @@ def host(
 
     vm = start_vm(
         request.config.getoption("image"),
+        request.config.getoption("sysext"),
         tmp_path,
         cid,
         key.with_suffix(".pub").read_text(),

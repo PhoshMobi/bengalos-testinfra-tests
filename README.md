@@ -9,7 +9,7 @@ the image are needed.
 Install qemu and other dependencies, systemd is needed for `systemd-ssh-proxy`:
 
 ```
-sudo apt install openssh-client ovmf python3-venv qemu-system-x86 systemd
+sudo apt install e2fsprogs openssh-client ovmf python3-venv qemu-system-x86 systemd
 ```
 
 Install [testinfra][]:
