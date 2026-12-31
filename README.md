@@ -26,6 +26,17 @@ Then run the tests using
 pytest --verbose --image=BengalOS_<version>.qcow2
 ```
 
+## Running all the tests
+
+`run.sh` runs all tests without and with sysexts. This is also used by
+[ben +[bengalos-recipes][] so both jobs run the same things.
+
+``` sh
+./run.sh
+```
+
+The results are in `results/`.
+
 ## How it works
 
 Our VM images listen on vsock so:
@@ -34,4 +45,5 @@ Our VM images listen on vsock so:
   credential (`ssh.ephemeral-authorized_keys-all`)
 - ssh connects to the VM's vsock address using `systemd-ssh-proxy`
 
+[bengalos-recipes]: https://salsa.debian.org/BengalOS-team/bengalos-recipes
 [testinfra]: https://testinfra.readthedocs.io/

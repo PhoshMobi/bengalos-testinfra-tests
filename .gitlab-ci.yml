@@ -21,7 +21,7 @@ workflow:
     - if: $CI_COMMIT_BRANCH
 
 variables:
-  LINT_DEPS: make python3-venv
+  LINT_DEPS: make python3-venv shellcheck
   # systemd is needed for systemd-ssh-proxy
   TEST_DEPS: e2fsprogs openssh-client ovmf python3-venv qemu-system-x86 systemd wget xz-utils
 
