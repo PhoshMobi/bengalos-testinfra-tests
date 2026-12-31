@@ -23,7 +23,7 @@ workflow:
 variables:
   LINT_DEPS: make python3-venv
   # systemd is needed for systemd-ssh-proxy
-  TEST_DEPS: openssh-client ovmf python3-venv qemu-system-x86 systemd wget xz-utils
+  TEST_DEPS: e2fsprogs openssh-client ovmf python3-venv qemu-system-x86 systemd wget xz-utils
 
 default:
   timeout: 2 hours
