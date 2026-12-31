@@ -4,3 +4,7 @@ __pycache__/
 /vm-serial.log
 /report.xml
 /venv/
+/results/
+/work/*.img
+/work/*.qcow2
+/work/*.raw

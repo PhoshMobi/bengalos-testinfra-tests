@@ -21,9 +21,8 @@ workflow:
     - if: $CI_COMMIT_BRANCH
 
 variables:
-  LINT_DEPS: make python3-venv
-  # systemd is needed for systemd-ssh-proxy
-  TEST_DEPS: e2fsprogs openssh-client ovmf python3-venv qemu-system-x86 systemd wget xz-utils
+  LINT_DEPS: make python3-venv shellcheck
+  DOWNLOAD_DEPS: wget xz-utils
 
 default:
   timeout: 2 hours
@@ -61,21 +60,38 @@ test:immutable:nightly:amd64:
     QCOW2_URL: "$[[ inputs.QCOW2_URL ]]"
   before_script:
     - apt update
-    - apt -y install ${TEST_DEPS}
+    - apt -y install ${DOWNLOAD_DEPS}
   script:
-    - python3 -m venv venv
-    - venv/bin/pip install -r requirements.txt
     - |
-      IMAGE="$(basename "${QCOW2_URL}" .xz)"
+      set -o pipefail
+      URL="$(dirname "${QCOW2_URL}")"
+      rm -f work/*
+      cd work
       echo "📥 Downloading ${QCOW2_URL}"
-      wget --no-verbose -O- "${QCOW2_URL}" | unxz > "${IMAGE}"
-      echo "🧪 Testing ${IMAGE}"
-      venv/bin/pytest --verbose --junitxml=report.xml --image="${IMAGE}"
+      wget --no-verbose -O image.xz "${QCOW2_URL}"
+      wget --no-verbose "${URL}/SHA256SUMS"
+      # Use the checksum to find the version as the image can be named "latest"
+      SHA256="$(sha256sum image.xz | cut -d ' ' -f 1)"
+      IMAGE="$(awk "/^${SHA256} .*\\.qcow2\\.xz$/ { print \$2 }" SHA256SUMS)"
+      if [ -z "${IMAGE}" ]; then
+        echo "Image not found in ${URL}/SHA256SUMS"
+        exit 1
+      fi
+      VERSION="$(echo "${IMAGE}" | sed 's/^BengalOS_\(.*\)\.qcow2\.xz$/\1/')"
+      mv image.xz "${IMAGE}"
+      grep -F -- "-sysext_${VERSION}.raw.xz" SHA256SUMS > sysexts || { echo "No sysexts for ${VERSION}"; exit 1; }
+      for SYSEXT in $(awk '{ print $2 }' sysexts); do
+        echo "📥 Downloading ${SYSEXT}"
+        wget --no-verbose "${URL}/${SYSEXT}"
+      done
+      sha256sum -c sysexts
+      unxz ./*.xz
+      cd ..
+    - ./run.sh --install-deps
   artifacts:
     when: always
     expire_in: 2 weeks
     reports:
-      junit: report.xml
+      junit: results/*/report.xml
     paths:
-      - vm-screenshot.png
-      - vm-serial.log
+      - results/
